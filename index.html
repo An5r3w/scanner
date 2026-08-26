@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ru">
+<head>
+
+<meta charset="utf-8">
+
+<meta name="viewport"
+      content="width=device-width,initial-scale=1">
+
+<title>Сканер входа</title>
+
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<style>
+
+body{
+
+margin:0;
+padding:20px;
+
+font-family:Arial,sans-serif;
+
+background:#111827;
+color:white;
+
+text-align:center;
+
+}
+
+#reader{
+
+display:none;
+
+background:white;
+
+border-radius:18px;
+
+overflow:hidden;
+
+max-width:500px;
+
+margin:20px auto;
+
+}
+
+button{
+
+width:100%;
+
+max-width:500px;
+
+padding:16px;
+
+border:none;
+
+border-radius:14px;
+
+font-size:18px;
+
+cursor:pointer;
+
+}
+
+#start{
+
+background:#22c55e;
+color:white;
+
+}
+
+#result{
+
+display:none;
+
+background:white;
+color:#111827;
+
+padding:25px;
+
+border-radius:18px;
+
+max-width:500px;
+
+margin:20px auto;
+
+}
+
+.ok{color:#15803d;}
+.warn{color:#d97706;}
+.err{color:#dc2626;}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>📷 Вход на мероприятие</h1>
+
+<button id="start">
+Начать сканирование
+</button>
+
+<div id="reader"></div>
+
+<div id="result"></div>
+
+<script>
+
+const API_URL='https://script.google.com/macros/s/AKfycbwbWSwBTAXZq8wio_cUHA0xFpUOP5W8L2Ny5UZzIUrguLfr24dbAQjVWfv_fxgTVtyf/exec';
+
+let scanner;
+
+let busy=false;
+
+const startBtn=document.getElementById('start');
+
+startBtn.onclick=start;
+
+async function start(){
+
+try{
+
+await navigator.mediaDevices.getUserMedia({
+video:{
+facingMode:'environment'
+}
+});
+
+document.getElementById('reader').style.display='block';
+
+startBtn.style.display='none';
+
+scanner=new Html5Qrcode('reader');
+
+await scanner.start(
+{facingMode:'environment'},
+{fps:10,qrbox:250},
+onScan,
+()=>{}
+);
+
+}catch(e){
+
+alert('Разрешите доступ к камере.');
+
+}
+
+}
+
+function show(cls,title,name,time){
+
+const r=document.getElementById('result');
+
+r.style.display='block';
+
+r.innerHTML=`
+<h2 class="${cls}">${title}</h2>
+<h3>${name||''}</h3>
+<div>${time||''}</div>
+`;
+
+}
+
+async function onScan(text){
+
+if(busy)return;
+
+busy=true;
+
+let url;
+
+try{
+url=new URL(text);
+}catch(e){
+
+show('err','Неверный QR','','');
+
+setTimeout(()=>{
+busy=false;
+document.getElementById('result').style.display='none';
+},2000);
+
+return;
+
+}
+
+const id=url.searchParams.get('id');
+const token=url.searchParams.get('token');
+
+try{
+
+const response=await fetch(
+API_URL+
+'?action=check&id='+
+encodeURIComponent(id)+
+'&token='+
+encodeURIComponent(token)
+);
+
+const data=await response.json();
+
+if(data.success){
+
+show('ok','ПРОХОД РАЗРЕШЁН',data.name,data.time);
+
+}else if(data.already){
+
+show('warn','Гость уже проходил',data.name,data.time);
+
+}else{
+
+show('err','Приглашение не найдено','','');
+
+}
+
+}catch(e){
+
+show('err','Ошибка связи','','');
+
+}
+
+setTimeout(()=>{
+
+busy=false;
+
+document.getElementById('result').style.display='none';
+
+},3000);
+
+}
+
+</script>
+
+</body>
+</html>
