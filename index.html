@@ -1,236 +1,898 @@
 <!doctype html>
 <html lang="ru">
+
 <head>
 
 <meta charset="utf-8">
 
 <meta name="viewport"
-      content="width=device-width,initial-scale=1">
+      content="width=device-width,initial-scale=1,maximum-scale=1">
 
 <title>Сканер входа</title>
 
-<script src="https://unpkg.com/html5-qrcode"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
 <style>
 
-body{
+* {
+  box-sizing: border-box;
+}
 
-margin:0;
-padding:20px;
+body {
 
-font-family:Arial,sans-serif;
+  margin: 0;
 
-background:#111827;
-color:white;
+  min-height: 100vh;
 
-text-align:center;
+  padding: 20px;
+
+  font-family: Arial, sans-serif;
+
+  background: #111827;
+
+  color: white;
 
 }
 
-#reader{
+.container {
 
-display:none;
+  max-width: 500px;
 
-background:white;
+  margin: auto;
 
-border-radius:18px;
-
-overflow:hidden;
-
-max-width:500px;
-
-margin:20px auto;
+  text-align: center;
 
 }
 
-button{
+h1 {
 
-width:100%;
+  margin: 10px 0;
 
-max-width:500px;
-
-padding:16px;
-
-border:none;
-
-border-radius:14px;
-
-font-size:18px;
-
-cursor:pointer;
+  font-size: 27px;
 
 }
 
-#start{
+.subtitle {
 
-background:#22c55e;
-color:white;
+  color: #9ca3af;
 
-}
-
-#result{
-
-display:none;
-
-background:white;
-color:#111827;
-
-padding:25px;
-
-border-radius:18px;
-
-max-width:500px;
-
-margin:20px auto;
+  margin-bottom: 25px;
 
 }
 
-.ok{color:#15803d;}
-.warn{color:#d97706;}
-.err{color:#dc2626;}
+button {
+
+  width: 100%;
+
+  padding: 17px;
+
+  border: 0;
+
+  border-radius: 14px;
+
+  font-size: 18px;
+
+  font-weight: bold;
+
+}
+
+#start {
+
+  background: #22c55e;
+
+  color: white;
+
+}
+
+#reader {
+
+  display: none;
+
+  background: white;
+
+  border-radius: 20px;
+
+  overflow: hidden;
+
+  margin-top: 20px;
+
+}
+
+#result {
+
+  display: none;
+
+  background: white;
+
+  color: #111827;
+
+  border-radius: 20px;
+
+  padding: 25px;
+
+  margin-top: 20px;
+
+}
+
+.ok {
+
+  color: #15803d;
+
+}
+
+.warn {
+
+  color: #d97706;
+
+}
+
+.err {
+
+  color: #dc2626;
+
+}
+
+.title {
+
+  font-size: 25px;
+
+  font-weight: bold;
+
+}
+
+.name {
+
+  font-size: 22px;
+
+  font-weight: bold;
+
+  margin: 15px 0;
+
+}
+
+.time {
+
+  color: #6b7280;
+
+}
+
+.debug {
+
+  margin-top: 15px;
+
+  padding: 10px;
+
+  background: #f3f4f6;
+
+  color: #6b7280;
+
+  border-radius: 10px;
+
+  font-size: 11px;
+
+  word-break: break-all;
+
+  text-align: left;
+
+}
 
 </style>
 
 </head>
 
+
 <body>
 
-<h1>📷 Вход на мероприятие</h1>
 
-<button id="start">
-Начать сканирование
+<div class="container">
+
+
+<h1>
+📷 Вход на мероприятие
+</h1>
+
+
+<div class="subtitle">
+Сканер приглашений
+</div>
+
+
+<button
+  id="start"
+  onclick="startScanner()">
+
+  📷 Начать сканирование
+
 </button>
+
 
 <div id="reader"></div>
 
+
 <div id="result"></div>
+
+
+</div>
+
 
 <script>
 
-const API_URL='https://script.google.com/macros/s/AKfycbwbWSwBTAXZq8wio_cUHA0xFpUOP5W8L2Ny5UZzIUrguLfr24dbAQjVWfv_fxgTVtyf/exec';
 
-let scanner;
+// =====================================================
+// ВСТАВЬТЕ СЮДА ВАШ URL GOOGLE APPS SCRIPT
+// =====================================================
 
-let busy=false;
+const API_URL =
+'https://script.google.com/macros/s/AKfycbwbWSwBTAXZq8wio_cUHA0xFpUOP5W8L2Ny5UZzIUrguLfr24dbAQjVWfv_fxgTVtyf/exec';
 
-const startBtn=document.getElementById('start');
 
-startBtn.onclick=start;
+// =====================================================
 
-async function start(){
+let scanner = null;
 
-try{
+let busy = false;
 
-await navigator.mediaDevices.getUserMedia({
-video:{
-facingMode:'environment'
+
+// =====================================================
+// ЗАПУСК
+// =====================================================
+
+async function startScanner() {
+
+  const button =
+    document.getElementById('start');
+
+
+  button.disabled = true;
+
+  button.textContent =
+    'Запрашиваем камеру…';
+
+
+  try {
+
+
+    const stream =
+      await navigator.mediaDevices.getUserMedia({
+
+        video: {
+
+          facingMode: {
+            ideal: 'environment'
+          }
+
+        }
+
+      });
+
+
+    /*
+     * Получили разрешение.
+     * Останавливаем тестовый поток.
+     */
+
+    stream
+      .getTracks()
+      .forEach(
+        track => track.stop()
+      );
+
+
+    document
+      .getElementById('reader')
+      .style.display = 'block';
+
+
+    button.style.display =
+      'none';
+
+
+    scanner =
+      new Html5Qrcode(
+        'reader'
+      );
+
+
+    await scanner.start(
+
+      {
+        facingMode: 'environment'
+      },
+
+      {
+        fps: 10,
+
+        qrbox: {
+          width: 250,
+          height: 250
+        }
+
+      },
+
+      onScanSuccess,
+
+      onScanFailure
+
+    );
+
+
+  }
+
+  catch(error) {
+
+    console.error(error);
+
+
+    button.disabled = false;
+
+    button.textContent =
+      '📷 Начать сканирование';
+
+
+    showResult(
+
+      'err',
+
+      'Камера недоступна',
+
+      error.message,
+
+      ''
+
+    );
+
+  }
+
 }
-});
 
-document.getElementById('reader').style.display='block';
 
-startBtn.style.display='none';
+// =====================================================
+// QR НАЙДЕН
+// =====================================================
 
-scanner=new Html5Qrcode('reader');
+function onScanSuccess(decodedText) {
 
-await scanner.start(
-{facingMode:'environment'},
-{fps:10,qrbox:250},
-onScan,
-()=>{}
-);
 
-}catch(e){
+  if (busy) {
+    return;
+  }
 
-alert('Разрешите доступ к камере.');
+
+  busy = true;
+
+
+  console.log(
+    'QR:',
+    decodedText
+  );
+
+
+  /*
+   * Убираем пробелы и переносы,
+   * которые иногда добавляет QR-сканер.
+   */
+
+  let text =
+    String(decodedText)
+      .trim();
+
+
+  /*
+   * Иногда QR может содержать
+   * HTML-сущности.
+   */
+
+  text =
+    text
+      .replace(/&amp;/gi, '&')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;/gi, "'");
+
+
+  let id = null;
+
+  let token = null;
+
+
+  // ---------------------------------------------------
+  // Пытаемся разобрать URL
+  // ---------------------------------------------------
+
+  try {
+
+
+    const url =
+      new URL(text);
+
+
+    id =
+      url.searchParams.get('id');
+
+
+    token =
+      url.searchParams.get('token');
+
+
+  }
+
+  catch(error) {
+
+    console.log(
+      'URL не распознан стандартным способом'
+    );
+
+
+    /*
+     * Запасной вариант:
+     * ищем параметры прямо в тексте.
+     */
+
+    const idMatch =
+      text.match(
+        /[?&]id=([^&\s]+)/i
+      );
+
+
+    const tokenMatch =
+      text.match(
+        /[?&]token=([^&\s]+)/i
+      );
+
+
+    if (idMatch) {
+      id = idMatch[1];
+    }
+
+
+    if (tokenMatch) {
+      token = tokenMatch[1];
+    }
+
+  }
+
+
+  // ---------------------------------------------------
+  // Проверяем результат
+  // ---------------------------------------------------
+
+  if (!id || !token) {
+
+
+    showResult(
+
+      'err',
+
+      'QR-код не распознан',
+
+      'Камера считала код, но в нём не найден ID или token.',
+
+      ''
+
+    );
+
+
+    showDebug(text);
+
+
+    setTimeout(
+      resetScanner,
+      3500
+    );
+
+
+    return;
+
+  }
+
+
+  /*
+   * На всякий случай
+   * декодируем параметры.
+   */
+
+  try {
+
+    id =
+      decodeURIComponent(id);
+
+    token =
+      decodeURIComponent(token);
+
+  }
+
+  catch(e) {}
+
+
+  /*
+   * Всё хорошо.
+   * Проверяем гостя.
+   */
+
+  checkGuest(
+    id,
+    token
+  );
 
 }
 
+
+// =====================================================
+// ПРОВЕРКА ГОСТЯ ЧЕРЕЗ JSONP
+// =====================================================
+
+function checkGuest(id, token) {
+
+
+  const callbackName =
+    'qrCallback_' +
+    Date.now();
+
+
+  window[callbackName] =
+    function(data) {
+
+
+      console.log(
+        'Ответ Google:',
+        data
+      );
+
+
+      if (
+        data &&
+        data.success
+      ) {
+
+
+        showResult(
+
+          'ok',
+
+          '✓ ПРОХОД РАЗРЕШЁН',
+
+          data.name,
+
+          data.time
+
+        );
+
+
+        /*
+         * Вибрация телефона
+         */
+
+        if (
+          navigator.vibrate
+        ) {
+
+          navigator.vibrate(
+            [150,100,150]
+          );
+
+        }
+
+      }
+
+
+      else if (
+        data &&
+        data.already
+      ) {
+
+
+        showResult(
+
+          'warn',
+
+          '⚠ ГОСТЬ УЖЕ ПРОШЁЛ',
+
+          data.name,
+
+          data.time
+
+        );
+
+      }
+
+
+      else {
+
+
+        showResult(
+
+          'err',
+
+          '✕ ПРИГЛАШЕНИЕ НЕ НАЙДЕНО',
+
+          'QR считан, но Google Таблица не подтвердила гостя.',
+
+          ''
+
+        );
+
+
+        showDebug(
+          'ID: ' +
+          id +
+          '\nTOKEN: ' +
+          token
+        );
+
+      }
+
+
+      /*
+       * Удаляем временный callback
+       */
+
+      delete window[
+        callbackName
+      ];
+
+
+      /*
+       * Удаляем script
+       */
+
+      if (
+        script &&
+        script.parentNode
+      ) {
+
+        script
+          .parentNode
+          .removeChild(
+            script
+          );
+
+      }
+
+
+      /*
+       * Через 3 секунды
+       * снова готовимся к сканированию.
+       */
+
+      setTimeout(
+        function() {
+
+          hideResult();
+
+          busy = false;
+
+        },
+        3000
+      );
+
+    };
+
+
+  /*
+   * Формируем запрос.
+   */
+
+  const requestURL =
+
+    API_URL +
+
+    '?action=check' +
+
+    '&id=' +
+    encodeURIComponent(id) +
+
+    '&token=' +
+    encodeURIComponent(token) +
+
+    '&callback=' +
+    callbackName +
+
+    '&_=' +
+    Date.now();
+
+
+  const script =
+    document.createElement(
+      'script'
+    );
+
+
+  script.src =
+    requestURL;
+
+
+  script.onerror =
+    function() {
+
+
+      delete window[
+        callbackName
+      ];
+
+
+      showResult(
+
+        'err',
+
+        'Ошибка связи',
+
+        'Не удалось получить ответ от Google Таблицы.',
+
+        ''
+
+      );
+
+
+      setTimeout(
+        function() {
+
+          hideResult();
+
+          busy = false;
+
+        },
+        3000
+      );
+
+    };
+
+
+  document
+    .body
+    .appendChild(
+      script
+    );
+
 }
 
-function show(cls,title,name,time){
 
-const r=document.getElementById('result');
+// =====================================================
+// РЕЗУЛЬТАТ
+// =====================================================
 
-r.style.display='block';
+function showResult(
+  type,
+  title,
+  name,
+  time
+) {
 
-r.innerHTML=`
-<h2 class="${cls}">${title}</h2>
-<h3>${name||''}</h3>
-<div>${time||''}</div>
-`;
 
-}
+  const result =
+    document.getElementById(
+      'result'
+    );
 
-async function onScan(text){
 
-if(busy)return;
+  result.style.display =
+    'block';
 
-busy=true;
 
-let url;
+  result.innerHTML = `
 
-try{
-url=new URL(text);
-}catch(e){
+    <div class="title ${type}">
+      ${escapeHtml(title)}
+    </div>
 
-show('err','Неверный QR','','');
+    <div class="name">
+      ${escapeHtml(name || '')}
+    </div>
 
-setTimeout(()=>{
-busy=false;
-document.getElementById('result').style.display='none';
-},2000);
+    <div class="time">
+      ${escapeHtml(time || '')}
+    </div>
 
-return;
-
-}
-
-const id=url.searchParams.get('id');
-const token=url.searchParams.get('token');
-
-try{
-
-const response=await fetch(
-API_URL+
-'?action=check&id='+
-encodeURIComponent(id)+
-'&token='+
-encodeURIComponent(token)
-);
-
-const data=await response.json();
-
-if(data.success){
-
-show('ok','ПРОХОД РАЗРЕШЁН',data.name,data.time);
-
-}else if(data.already){
-
-show('warn','Гость уже проходил',data.name,data.time);
-
-}else{
-
-show('err','Приглашение не найдено','','');
+  `;
 
 }
 
-}catch(e){
 
-show('err','Ошибка связи','','');
+// =====================================================
+// DEBUG
+// =====================================================
+
+function showDebug(text) {
+
+
+  const result =
+    document.getElementById(
+      'result'
+    );
+
+
+  result.innerHTML += `
+
+    <div class="debug">
+      Считанный QR:<br><br>
+      ${escapeHtml(text)}
+    </div>
+
+  `;
 
 }
 
-setTimeout(()=>{
 
-busy=false;
+// =====================================================
+// СКРЫТЬ
+// =====================================================
 
-document.getElementById('result').style.display='none';
+function hideResult() {
 
-},3000);
+  document
+    .getElementById(
+      'result'
+    )
+    .style.display =
+      'none';
+
+}
+
+
+// =====================================================
+// СБРОС
+// =====================================================
+
+function resetScanner() {
+
+  hideResult();
+
+  busy = false;
+
+}
+
+
+// =====================================================
+// ОШИБКИ СКАНЕРА
+// =====================================================
+
+function onScanFailure(error) {
+
+  /*
+   * Ничего не показываем.
+   *
+   * Камера постоянно пытается
+   * найти QR-код.
+   */
+
+}
+
+
+// =====================================================
+// ЭКРАНИРОВАНИЕ HTML
+// =====================================================
+
+function escapeHtml(value) {
+
+  return String(value)
+
+    .replace(
+      /&/g,
+      '&amp;'
+    )
+
+    .replace(
+      /</g,
+      '&lt;'
+    )
+
+    .replace(
+      />/g,
+      '&gt;'
+    )
+
+    .replace(
+      /"/g,
+      '&quot;'
+    )
+
+    .replace(
+      /'/g,
+      '&#039;'
+    );
 
 }
 
 </script>
 
 </body>
+
 </html>
